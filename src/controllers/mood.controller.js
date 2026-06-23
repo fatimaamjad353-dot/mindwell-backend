@@ -6,7 +6,6 @@ const analyzeMood = (moodScore, moodType, notes) => {
   let riskLevel = 'Low';
   let suggestion = '';
 
-  // Determine sentiment
   if (moodScore >= 7) {
     sentiment = 'Positive';
   } else if (moodScore <= 4) {
@@ -15,24 +14,14 @@ const analyzeMood = (moodScore, moodType, notes) => {
     sentiment = 'Neutral';
   }
 
-  // Determine risk level
-  if (
-    moodScore <= 3 ||
-    moodType === 'Depressed' ||
-    moodType === 'Anxious'
-  ) {
+  if (moodScore <= 3 || moodType === 'Depressed' || moodType === 'Anxious') {
     riskLevel = 'High';
-  } else if (
-    moodScore <= 5 ||
-    moodType === 'Sad' ||
-    moodType === 'Stressed'
-  ) {
+  } else if (moodScore <= 5 || moodType === 'Sad' || moodType === 'Stressed') {
     riskLevel = 'Medium';
   } else {
     riskLevel = 'Low';
   }
 
-  // Generate suggestion
   if (riskLevel === 'High') {
     suggestion = 'Your mood indicates you may need professional support. Consider booking a session with a therapist.';
   } else if (riskLevel === 'Medium') {
@@ -56,10 +45,8 @@ const logMood = async (req, res) => {
       });
     }
 
-    // Run simple AI analysis
     const aiAnalysis = analyzeMood(moodScore, moodType, notes);
 
-    // Create mood entry
     const moodEntry = await MoodEntry.create({
       patientId: req.user._id,
       moodScore,
@@ -78,10 +65,7 @@ const logMood = async (req, res) => {
 
   } catch (error) {
     console.error('Log Mood Error:', error.message);
-    res.status(500).json({
-      success: false,
-      message: error.message
-    });
+    res.status(500).json({ success: false, message: error.message });
   }
 };
 
@@ -99,10 +83,7 @@ const getAllMoods = async (req, res) => {
     });
 
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: error.message
-    });
+    res.status(500).json({ success: false, message: error.message });
   }
 };
 
@@ -117,10 +98,7 @@ const getTodayMood = async (req, res) => {
 
     const moods = await MoodEntry.find({
       patientId: req.user._id,
-      timestamp: {
-        $gte: today,
-        $lt: tomorrow
-      }
+      timestamp: { $gte: today, $lt: tomorrow }
     });
 
     res.status(200).json({
@@ -130,10 +108,7 @@ const getTodayMood = async (req, res) => {
     });
 
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: error.message
-    });
+    res.status(500).json({ success: false, message: error.message });
   }
 };
 
@@ -157,19 +132,15 @@ const getWeeklySummary = async (req, res) => {
       });
     }
 
-    // Calculate average mood score
     const avgScore = moods.reduce(
       (sum, entry) => sum + entry.moodScore, 0
     ) / moods.length;
 
-    // Count mood types
     const moodCount = {};
     moods.forEach(entry => {
-      moodCount[entry.moodType] =
-        (moodCount[entry.moodType] || 0) + 1;
+      moodCount[entry.moodType] = (moodCount[entry.moodType] || 0) + 1;
     });
 
-    // Count risk levels
     const riskCount = { Low: 0, Medium: 0, High: 0 };
     moods.forEach(entry => {
       riskCount[entry.aiAnalysis.riskLevel]++;
@@ -187,10 +158,83 @@ const getWeeklySummary = async (req, res) => {
     });
 
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: error.message
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// ─── GET MONTHLY SUMMARY ──────────────────────────
+const getMonthlySummary = async (req, res) => {
+  try {
+    const today = new Date();
+    const thirtyDaysAgo = new Date(today);
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+    const moods = await MoodEntry.find({
+      patientId: req.user._id,
+      timestamp: { $gte: thirtyDaysAgo }
+    }).sort({ timestamp: 1 });
+
+    if (moods.length === 0) {
+      return res.status(200).json({
+        success: true,
+        message: 'No mood entries found for this month',
+        data: []
+      });
+    }
+
+    // Average mood score
+    const avgScore = moods.reduce(
+      (sum, entry) => sum + entry.moodScore, 0
+    ) / moods.length;
+
+    // Mood type breakdown
+    const moodCount = {};
+    moods.forEach(entry => {
+      moodCount[entry.moodType] = (moodCount[entry.moodType] || 0) + 1;
     });
+
+    // Risk level breakdown
+    const riskCount = { Low: 0, Medium: 0, High: 0 };
+    moods.forEach(entry => {
+      riskCount[entry.aiAnalysis.riskLevel]++;
+    });
+
+    // Weekly breakdown (4 weeks)
+    const weeklyBreakdown = [1, 2, 3, 4].map(week => {
+      const weekStart = new Date(thirtyDaysAgo);
+      weekStart.setDate(weekStart.getDate() + (week - 1) * 7);
+      const weekEnd = new Date(weekStart);
+      weekEnd.setDate(weekEnd.getDate() + 7);
+
+      const weekEntries = moods.filter(entry =>
+        entry.timestamp >= weekStart && entry.timestamp < weekEnd
+      );
+
+      const weekAvg = weekEntries.length > 0
+        ? weekEntries.reduce((sum, e) => sum + e.moodScore, 0) / weekEntries.length
+        : null;
+
+      return {
+        week: `Week ${week}`,
+        totalEntries: weekEntries.length,
+        averageMoodScore: weekAvg ? weekAvg.toFixed(1) : 'No data'
+      };
+    });
+
+    res.status(200).json({
+      success: true,
+      data: {
+        totalEntries: moods.length,
+        averageMoodScore: avgScore.toFixed(1),
+        moodBreakdown: moodCount,
+        riskBreakdown: riskCount,
+        weeklyBreakdown,
+        entries: moods
+      }
+    });
+
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
   }
 };
 
@@ -206,7 +250,6 @@ const deleteMoodEntry = async (req, res) => {
       });
     }
 
-    // Make sure patient owns this entry
     if (mood.patientId.toString() !== req.user._id.toString()) {
       return res.status(401).json({
         success: false,
@@ -222,10 +265,7 @@ const deleteMoodEntry = async (req, res) => {
     });
 
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: error.message
-    });
+    res.status(500).json({ success: false, message: error.message });
   }
 };
 
@@ -234,5 +274,6 @@ module.exports = {
   getAllMoods,
   getTodayMood,
   getWeeklySummary,
+  getMonthlySummary, 
   deleteMoodEntry
 };

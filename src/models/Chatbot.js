@@ -1,68 +1,67 @@
+// src/models/Chatbot.js
 const mongoose = require('mongoose');
 
 const chatbotSchema = new mongoose.Schema({
-  patientId: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'Patient',
-    required: true
+  patientId: { 
+    type: mongoose.Schema.Types.ObjectId, 
+    ref: 'Patient', 
+    required: true 
   },
-  chat_text: {
-    type: String,
-    required: true,
-    trim: true
+  patientName: { 
+    type: String, 
+    default: '' 
   },
-  isFinished: {
-    type: Boolean,
-    default: false
+  chat_text: { 
+    type: String, 
+    required: true 
   },
-  intent_recognition: {
-    type: String,
-    enum: [
-      'greeting',
-      'mood_checkin',
-      'crisis',
-      'anxiety',
-      'depression',
-      'stress',
-      'coping_strategy',
-      'therapy_request',
-      'general',
-      'farewell'
-    ],
-    default: 'general'
+  greeting: { 
+    type: String, 
+    default: '' 
   },
-  greeting: {
-    type: String,
-    default: ''
+  intent_recognition: { 
+    type: String, 
+    default: 'general' 
+  },
+  riskLevel: { 
+    type: String, 
+    enum: ['Low', 'Medium', 'High'], 
+    default: 'Low' 
+  },
+  escalatedToHuman: { 
+    type: Boolean, 
+    default: false 
+  },
+  language: { 
+    type: String, 
+    enum: ['english', 'arabic', 'roman_urdu'], 
+    default: 'english' 
+  },
+  usedFAQ: { 
+    type: Boolean, 
+    default: false 
   },
   messages: [{
-    sender: {
-      type: String,
-      enum: ['patient', 'ai'],
-      required: true
+    sender: { 
+      type: String, 
+      enum: ['patient', 'ai'], 
+      required: true 
     },
-    message: {
-      type: String,
-      required: true
+    message: { 
+      type: String, 
+      required: true 
     },
-    timestamp: {
-      type: Date,
-      default: Date.now
+    timestamp: { 
+      type: Date, 
+      default: Date.now 
     }
   }],
-  riskLevel: {
-    type: String,
-    enum: ['Low', 'Medium', 'High'],
-    default: 'Low'
-  },
-  escalatedToHuman: {
-    type: Boolean,
-    default: false
-  },
-  sessionDate: {
-    type: Date,
-    default: Date.now
+  endedAt: { 
+    type: Date, 
+    default: null 
   }
-}, { timestamps: true });
+}, { 
+  timestamps: true 
+});
 
 module.exports = mongoose.model('Chatbot', chatbotSchema);

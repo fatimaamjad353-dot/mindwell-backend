@@ -1,73 +1,71 @@
+// src/models/MoodEntry.js
 const mongoose = require('mongoose');
 
 const moodEntrySchema = new mongoose.Schema({
-  patientId: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'Patient',
-    required: true
-  },
-  moodScore: {
-    type: Number,
-    required: true,
-    min: 1,
-    max: 10
-  },
-  moodType: {
-    type: String,
-    enum: [
-      'Happy',
-      'Sad',
-      'Anxious',
-      'Angry',
-      'Stressed',
-      'Calm',
-      'Depressed',
-      'Excited',
-      'Tired',
-      'Neutral'
-    ],
-    required: true
-  },
-  notes: {
-    type: String,
-    trim: true,
-    default: ''
-  },
-  activities: [{
-    type: String,
-    enum: [
-      'Exercise',
-      'Reading',
-      'Meditation',
-      'Socializing',
-      'Working',
-      'Sleeping',
-      'Eating',
-      'Walking',
-      'Gaming',
-      'Other'
-    ]
-  }],
-  timestamp: {
-    type: Date,
-    default: Date.now
-  },
-  aiAnalysis: {
-    sentiment: {
-      type: String,
-      enum: ['Positive', 'Negative', 'Neutral'],
-      default: 'Neutral'
+    // ─── Patient Reference ──────────────────────────
+    patientId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Patient',
+        required: true
     },
-    riskLevel: {
-      type: String,
-      enum: ['Low', 'Medium', 'High'],
-      default: 'Low'
+
+    // ─── Mood Data ──────────────────────────────────
+    moodScore: {
+        type: Number,
+        required: true,
+        min: 1,
+        max: 10
     },
-    suggestion: {
-      type: String,
-      default: ''
+
+    emotion: {
+        type: String,
+        enum: ['Sad', 'Anxious', 'Angry', 'Hopeless', 'Numb', 'Overwhelmed', 'Lonely', 'Tired', 'Scared', 'Empty', 'Happy', 'Neutral', 'Calm', 'Excited', 'Grateful'],
+        default: 'Neutral'
+    },
+
+    note: {
+        type: String,
+        default: ''
+    },
+
+    // ─── ADD THIS SECTION ──────────────────────────
+    // ⬇️ ⬇️ ⬇️ PUT IT HERE ⬇️ ⬇️ ⬇️
+    moodType: {
+        type: String,
+        enum: ['morning', 'afternoon', 'evening', 'night'],
+        default: 'evening'
+    },
+    // ⬆️ ⬆️ ⬆️ PUT IT HERE ⬆️ ⬆️ ⬆️
+
+    // ─── AI Analysis ──────────────────────────────────
+    aiAnalysis: {
+        sentiment: {
+            type: String,
+            enum: ['positive', 'negative', 'neutral'],
+            default: 'neutral'
+        },
+        riskLevel: {
+            type: String,
+            enum: ['Low', 'Medium', 'High'],
+            default: 'Low'
+        },
+        diagnosis: {
+            type: String,
+            default: 'Unknown'
+        },
+        severity: {
+            type: Number,
+            min: 1,
+            max: 10,
+            default: 5
+        }
+    },
+
+    // ─── Timestamps ──────────────────────────────────
+    createdAt: {
+        type: Date,
+        default: Date.now
     }
-  }
-}, { timestamps: true });
+});
 
 module.exports = mongoose.model('MoodEntry', moodEntrySchema);

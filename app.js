@@ -1,44 +1,58 @@
-require('dotenv').config();
+// app.js
 const express = require('express');
 const cors = require('cors');
-const helmet = require('helmet');
+const dotenv = require('dotenv');
+
+dotenv.config();
+
+// Import routes
+const authRoutes = require('./src/routes/auth.routes');
+const aiRoutes = require('./src/routes/ai.routes');
+const moodRoutes = require('./src/routes/mood.routes');
+const sessionRoutes = require('./src/routes/session.routes');
+const paymentRoutes = require('./src/routes/payment.routes');
+const adminRoutes = require('./src/routes/admin.routes');
+const recommenderRoutes = require('./src/routes/recommender.routes');
 
 const app = express();
 
-app.use(helmet());
+// Middleware
 app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-app.get('/', (req, res) => {
-  res.json({
+// ✅ Routes — specific routes MUST come before general ones
+app.use('/api/auth', authRoutes);
+app.use('/api/ai/recommender', recommenderRoutes);  // ← MOVED UP (before /api/ai)
+app.use('/api/ai', aiRoutes);                        // ← Now comes after
+app.use('/api/mood', moodRoutes);
+app.use('/api/sessions', sessionRoutes);
+app.use('/api/payments', paymentRoutes);
+app.use('/api/admin', adminRoutes);
+
+// Health check
+app.get('/api/health', (req, res) => {
+  res.status(200).json({
     success: true,
-    message: '✅ MindWell API is running'
+    message: 'MindWell API is running',
+    timestamp: new Date().toISOString()
   });
 });
 
-// ─── Routes ──────────────────────────────────────
-app.use('/api/auth',    require('./src/routes/auth.routes'));
-app.use('/api/mood',    require('./src/routes/mood.routes'));
-app.use('/api/ai',      require('./src/routes/ai.routes'));
-app.use('/api/session', require('./src/routes/session.routes'));
-app.use('/api/payment', require('./src/routes/payment.routes'));
-app.use('/api/admin',   require('./src/routes/admin.routes'));
-
-// ─── 404 Handler ──────────────────────────────────
+// 404 handler
 app.use((req, res) => {
   res.status(404).json({
     success: false,
-    message: `Route ${req.originalUrl} not found`
+    message: 'Route not found'
   });
 });
 
-// ─── Error Handler ────────────────────────────────
+// Error handler
 app.use((err, req, res, next) => {
-  console.error('Global Error:', err.stack);
-  res.status(500).json({
+  console.error('Error:', err.message);
+  res.status(err.status || 500).json({
     success: false,
-    message: err.message || 'Internal Server Error'
+    message: err.message || 'Internal server error'
   });
 });
 

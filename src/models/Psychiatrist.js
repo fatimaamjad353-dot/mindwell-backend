@@ -1,86 +1,23 @@
+// src/models/Psychiatrist.js
 const mongoose = require('mongoose');
-const bcrypt = require('bcryptjs');
 
 const psychiatristSchema = new mongoose.Schema({
-  name: {
-    type: String,
-    required: [true, 'Name is required'],
-    trim: true
-  },
-  email: {
-    type: String,
-    required: [true, 'Email is required'],
-    unique: true,
-    lowercase: true,
-    trim: true
-  },
-  password: {
-    type: String,
-    required: [true, 'Password is required'],
-    minlength: 6
-  },
-  specialization: {
-    type: String,
-    required: [true, 'Specialization is required']
-  },
-  experience: {
-    type: Number,
-    default: 0
-  },
-  sessionRate: {
-    type: Number,
-    default: 0
-  },
-  licenseNo: {
-    type: String,
-    required: [true, 'License number is required']
-  },
-  isVerified: {
-    type: Boolean,
-    default: false
-  },
-  isAvailable: {
-    type: Boolean,
-    default: true
-  },
-  status: {
-    type: String,
-    enum: ['Online', 'Away', 'Busy', 'Offline'],
-    default: 'Offline'
-  },
-  rating: {
-    type: Number,
-    default: 0
-  },
-  twoFactorSecret: {
-    type: String,
-    default: null
-  },
-  twoFactorEnabled: {
-    type: Boolean,
-    default: false
-  },
-  licenseDocument: {
-    type: String,
-    default: null
-  },
-  accountStatus: {
-    type: String,
-    enum: ['Pending', 'Authorized', 'Suspended', 'Rejected'],
-    default: 'Pending'
-  }
+    name: { type: String, required: true },
+    email: { type: String, required: true, unique: true },
+    password: { type: String, required: true },
+    phone_no: { type: String, required: true },
+    specializations: { type: [String], default: [] },
+    experience_years: { type: Number, default: 0 },
+    session_rate: { type: Number, default: 2000 },
+    languages: { type: [String], default: ['English', 'Urdu'] },
+    license_number: { type: String, required: true, unique: true },  // ← Check this field name
+    isVerified: { type: Boolean, default: false },
+    isAvailable: { type: Boolean, default: true },
+    avg_rating: { type: Number, default: 0 },
+    total_patients: { type: Number, default: 0 },
+    hospital: { type: String, default: '' },
+    contact: { type: String, default: '' },
+    accepts_emergency: { type: Boolean, default: false }
 }, { timestamps: true });
-
-// Hash password before saving
-psychiatristSchema.pre('save', async function() {
-  if (!this.isModified('password')) return;
-  const salt = await bcrypt.genSalt(10);
-  this.password = await bcrypt.hash(this.password, salt);
-});
-
-// Compare password
-psychiatristSchema.methods.matchPassword = async function(enteredPassword) {
-  return await bcrypt.compare(enteredPassword, this.password);
-};
 
 module.exports = mongoose.model('Psychiatrist', psychiatristSchema);

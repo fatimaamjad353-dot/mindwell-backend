@@ -1,233 +1,255 @@
+// src/controllers/auth.controller.js
 const Patient = require('../models/Patient');
 const Psychiatrist = require('../models/Psychiatrist');
+const Admin = require('../models/Admin');
+const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 
-// Generate JWT Token
+// ─── Generate JWT Token ─────────────────────────────
 const generateToken = (id, role) => {
-  return jwt.sign(
-    { id, role },
-    process.env.JWT_SECRET,
-    { expiresIn: process.env.JWT_EXPIRES_IN }
-  );
+    return jwt.sign({ id, role }, process.env.JWT_SECRET, {
+        expiresIn: process.env.JWT_EXPIRES_IN || '7d'
+    });
 };
 
-// ─── PATIENT REGISTER ─────────────────────────────
+// ─── Register Patient ────────────────────────────────
 const registerPatient = async (req, res) => {
-  try {
-    const { name, email, password, phone_no } = req.body;
+    try {
+        const { name, email, password, phone_no } = req.body;
 
-    if (!name || !email || !password) {
-      return res.status(400).json({
-        success: false,
-        message: 'Please provide name, email and password'
-      });
+        const existingUser = await Patient.findOne({ email });
+        if (existingUser) {
+            return res.status(400).json({
+                success: false,
+                message: 'User already exists with this email'
+            });
+        }
+
+        const salt = await bcrypt.genSalt(10);
+        const hashedPassword = await bcrypt.hash(password, salt);
+
+        const patient = await Patient.create({
+            name,
+            email,
+            password: hashedPassword,
+            phone_no
+        });
+
+        res.status(201).json({
+            success: true,
+            message: 'Patient registered successfully',
+            user: {
+                id: patient._id,
+                name: patient.name,
+                email: patient.email,
+                role: 'patient'
+            }
+        });
+
+    } catch (error) {
+        console.error('Register error:', error.message);
+        res.status(500).json({ success: false, message: error.message });
     }
-
-    const existingPatient = await Patient.findOne({ email });
-    if (existingPatient) {
-      return res.status(400).json({
-        success: false,
-        message: 'Email already registered'
-      });
-    }
-
-    const patient = await Patient.create({
-      name,
-      email,
-      password,
-      phone_no
-    });
-
-    const token = generateToken(patient._id, 'patient');
-
-    res.status(201).json({
-      success: true,
-      message: 'Patient registered successfully',
-      token,
-      data: {
-        id: patient._id,
-        name: patient.name,
-        email: patient.email,
-        role: 'patient'
-      }
-    });
-
-  } catch (error) {
-    console.error('Register Error:', error.message);
-    res.status(500).json({
-      success: false,
-      message: error.message
-    });
-  }
 };
 
-// ─── PATIENT LOGIN ────────────────────────────────
+// ─── Login Patient ────────────────────────────────────
 const loginPatient = async (req, res) => {
-  try {
-    const { email, password } = req.body;
+    try {
+        const { email, password } = req.body;
 
-    if (!email || !password) {
-      return res.status(400).json({
-        success: false,
-        message: 'Please provide email and password'
-      });
+        const patient = await Patient.findOne({ email });
+        if (!patient) {
+            return res.status(401).json({ success: false, message: 'Invalid credentials' });
+        }
+
+        const isMatch = await bcrypt.compare(password, patient.password);
+        if (!isMatch) {
+            return res.status(401).json({ success: false, message: 'Invalid credentials' });
+        }
+
+        // ✅ Now includes role in token
+        const token = generateToken(patient._id, 'patient');
+
+        res.status(200).json({
+            success: true,
+            token,
+            user: {
+                id: patient._id,
+                name: patient.name,
+                email: patient.email,
+                role: 'patient'
+            }
+        });
+
+    } catch (error) {
+        console.error('Login error:', error.message);
+        res.status(500).json({ success: false, message: error.message });
     }
-
-    const patient = await Patient.findOne({ email });
-    if (!patient) {
-      return res.status(401).json({
-        success: false,
-        message: 'Invalid email or password'
-      });
-    }
-
-    const isMatch = await patient.matchPassword(password);
-    if (!isMatch) {
-      return res.status(401).json({
-        success: false,
-        message: 'Invalid email or password'
-      });
-    }
-
-    patient.isLoggedIn = true;
-    await patient.save();
-
-    const token = generateToken(patient._id, 'patient');
-
-    res.status(200).json({
-      success: true,
-      message: 'Login successful',
-      token,
-      data: {
-        id: patient._id,
-        name: patient.name,
-        email: patient.email,
-        role: 'patient'
-      }
-    });
-
-  } catch (error) {
-    console.error('Login Error:', error.message);
-    res.status(500).json({
-      success: false,
-      message: error.message
-    });
-  }
 };
 
-// ─── PSYCHIATRIST REGISTER ────────────────────────
+// ─── Register Psychiatrist ────────────────────────────
 const registerPsychiatrist = async (req, res) => {
-  try {
-    const { name, email, password, specialization, experience, licenseNo, sessionRate } = req.body;
+    try {
+        const { name, email, password, phone_no, specialization, license_number } = req.body;
 
-    if (!name || !email || !password || !specialization || !licenseNo) {
-      return res.status(400).json({
-        success: false,
-        message: 'Please provide all required fields'
-      });
+        const existingUser = await Psychiatrist.findOne({ email });
+        if (existingUser) {
+            return res.status(400).json({
+                success: false,
+                message: 'Psychiatrist already exists with this email'
+            });
+        }
+
+        const salt = await bcrypt.genSalt(10);
+        const hashedPassword = await bcrypt.hash(password, salt);
+
+        const psychiatrist = await Psychiatrist.create({
+            name,
+            email,
+            password: hashedPassword,
+            phone_no,
+            specialization,
+            license_number,
+            isVerified: false
+        });
+
+        res.status(201).json({
+            success: true,
+            message: 'Psychiatrist registered successfully. Awaiting admin verification.',
+            user: {
+                id: psychiatrist._id,
+                name: psychiatrist.name,
+                email: psychiatrist.email,
+                role: 'psychiatrist',
+                isVerified: psychiatrist.isVerified
+            }
+        });
+
+    } catch (error) {
+        console.error('Register psychiatrist error:', error.message);
+        res.status(500).json({ success: false, message: error.message });
     }
-
-    const existingPsych = await Psychiatrist.findOne({ email });
-    if (existingPsych) {
-      return res.status(400).json({
-        success: false,
-        message: 'Email already registered'
-      });
-    }
-
-    const psychiatrist = await Psychiatrist.create({
-      name,
-      email,
-      password,
-      specialization,
-      experience,
-      licenseNo,
-      sessionRate
-    });
-
-    res.status(201).json({
-      success: true,
-      message: 'Registration successful. Waiting for admin verification.',
-      data: {
-        id: psychiatrist._id,
-        name: psychiatrist.name,
-        email: psychiatrist.email,
-        accountStatus: psychiatrist.accountStatus,
-        role: 'psychiatrist'
-      }
-    });
-
-  } catch (error) {
-    console.error('Psychiatrist Register Error:', error.message);
-    res.status(500).json({
-      success: false,
-      message: error.message
-    });
-  }
 };
 
-// ─── PSYCHIATRIST LOGIN ───────────────────────────
+// ─── Login Psychiatrist ──────────────────────────────
 const loginPsychiatrist = async (req, res) => {
-  try {
-    const { email, password } = req.body;
+    try {
+        const { email, password } = req.body;
 
-    if (!email || !password) {
-      return res.status(400).json({
-        success: false,
-        message: 'Please provide email and password'
-      });
+        const psychiatrist = await Psychiatrist.findOne({ email });
+        if (!psychiatrist) {
+            return res.status(401).json({ success: false, message: 'Invalid credentials' });
+        }
+
+        const isMatch = await bcrypt.compare(password, psychiatrist.password);
+        if (!isMatch) {
+            return res.status(401).json({ success: false, message: 'Invalid credentials' });
+        }
+
+        if (!psychiatrist.isVerified) {
+            return res.status(403).json({
+                success: false,
+                message: 'Account pending verification by admin'
+            });
+        }
+
+        // ✅ Now includes role in token
+        const token = generateToken(psychiatrist._id, 'psychiatrist');
+
+        res.status(200).json({
+            success: true,
+            token,
+            user: {
+                id: psychiatrist._id,
+                name: psychiatrist.name,
+                email: psychiatrist.email,
+                role: 'psychiatrist',
+                isVerified: psychiatrist.isVerified
+            }
+        });
+
+    } catch (error) {
+        console.error('Login psychiatrist error:', error.message);
+        res.status(500).json({ success: false, message: error.message });
     }
+};
 
-    const psychiatrist = await Psychiatrist.findOne({ email });
-    if (!psychiatrist) {
-      return res.status(401).json({
-        success: false,
-        message: 'Invalid email or password'
-      });
+// ─── Register Admin ──────────────────────────────────
+const registerAdmin = async (req, res) => {
+    try {
+        const { name, email, password, admin_secret } = req.body;
+
+        if (admin_secret !== process.env.ADMIN_SECRET) {
+            return res.status(403).json({ success: false, message: 'Invalid admin secret' });
+        }
+
+        const existingUser = await Admin.findOne({ email });
+        if (existingUser) {
+            return res.status(400).json({ success: false, message: 'Admin already exists with this email' });
+        }
+
+        const salt = await bcrypt.genSalt(10);
+        const hashedPassword = await bcrypt.hash(password, salt);
+
+        const admin = await Admin.create({ name, email, password: hashedPassword });
+
+        res.status(201).json({
+            success: true,
+            message: 'Admin registered successfully',
+            user: {
+                id: admin._id,
+                name: admin.name,
+                email: admin.email,
+                role: 'admin'
+            }
+        });
+
+    } catch (error) {
+        console.error('Register admin error:', error.message);
+        res.status(500).json({ success: false, message: error.message });
     }
+};
 
-    if (psychiatrist.accountStatus !== 'Authorized') {
-      return res.status(403).json({
-        success: false,
-        message: `Account is ${psychiatrist.accountStatus}. Please wait for admin verification.`
-      });
+// ─── Login Admin ──────────────────────────────────────
+const loginAdmin = async (req, res) => {
+    try {
+        const { email, password } = req.body;
+
+        const admin = await Admin.findOne({ email });
+        if (!admin) {
+            return res.status(401).json({ success: false, message: 'Invalid credentials' });
+        }
+
+        const isMatch = await bcrypt.compare(password, admin.password);
+        if (!isMatch) {
+            return res.status(401).json({ success: false, message: 'Invalid credentials' });
+        }
+
+        // ✅ Now includes role in token
+        const token = generateToken(admin._id, 'admin');
+
+        res.status(200).json({
+            success: true,
+            token,
+            user: {
+                id: admin._id,
+                name: admin.name,
+                email: admin.email,
+                role: 'admin'
+            }
+        });
+
+    } catch (error) {
+        console.error('Login admin error:', error.message);
+        res.status(500).json({ success: false, message: error.message });
     }
-
-    const isMatch = await psychiatrist.matchPassword(password);
-    if (!isMatch) {
-      return res.status(401).json({
-        success: false,
-        message: 'Invalid email or password'
-      });
-    }
-
-    const token = generateToken(psychiatrist._id, 'psychiatrist');
-
-    res.status(200).json({
-      success: true,
-      message: 'Login successful',
-      token,
-      data: {
-        id: psychiatrist._id,
-        name: psychiatrist.name,
-        email: psychiatrist.email,
-        specialization: psychiatrist.specialization,
-        role: 'psychiatrist'
-      }
-    });
-
-  } catch (error) {
-    console.error('Psychiatrist Login Error:', error.message);
-    res.status(500).json({
-      success: false,
-      message: error.message
-    });
-  }
 };
 
 module.exports = {
-  registerPatient,
-  loginPatient,
-  registerPsychiatrist,
-  loginPsychiatrist
+    registerPatient,
+    loginPatient,
+    registerPsychiatrist,
+    loginPsychiatrist,
+    registerAdmin,
+    loginAdmin
 };

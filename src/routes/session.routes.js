@@ -1,30 +1,29 @@
+// src/routes/session.routes.js
 const express = require('express');
 const router = express.Router();
+const { protect } = require('../middleware/auth.middleware');
 const {
-  searchPsychiatrists,
-  getPsychiatristProfile,
-  bookSession,
-  getMySessions,
-  getSessionDetails,
-  cancelSession,
-  rateSession,
-  getPsychiatristSessions,
-  updateSessionStatus
+    searchPsychiatrists,
+    searchBySpecialization,
+    bookSession,
+    getMySessions,
+    cancelSession,
+    rateSession,
+    getSessionById  // ← Make sure this is imported
 } = require('../controllers/session.controller');
 
-const { protect } = require('../middleware/auth.middleware');
+// All routes are protected
+router.use(protect);
 
-// ─── Patient Routes ───────────────────────────────
-router.get('/psychiatrists',          protect, searchPsychiatrists);
-router.get('/psychiatrist/:id',       protect, getPsychiatristProfile);
-router.post('/book',                  protect, bookSession);
-router.get('/my-sessions',            protect, getMySessions);
-router.get('/:id',                    protect, getSessionDetails);
-router.put('/cancel/:id',             protect, cancelSession);
-router.post('/rate/:id',              protect, rateSession);
+// ─── Specific routes (no :id) go FIRST ────────────
+router.get('/search', searchPsychiatrists);
+router.get('/search/specialization', searchBySpecialization);
+router.get('/my', getMySessions);
+router.post('/book', bookSession);
 
-// ─── Psychiatrist Routes ──────────────────────────
-router.get('/psych/my-sessions',      protect, getPsychiatristSessions);
-router.put('/psych/status/:id',       protect, updateSessionStatus);
+// ─── Routes with :id go LAST ──────────────────────
+router.get('/:id', getSessionById);
+router.delete('/:id', cancelSession);
+router.post('/:id/rate', rateSession);
 
 module.exports = router;
